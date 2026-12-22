@@ -43,12 +43,12 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 
 	private static final String OPTION_CATEGORY_NAME = "GhidraMCP HTTP Server";
 	private static final String PORT_OPTION_NAME = "Server Port";
-	private static final String PORTS_OPTION_NAME = "Ports To Try";
+	private static final String PORT_RANGE_OPTION_NAME = "Port Range Size";
 	private static final int DEFAULT_PORT = 8080;
 	// Each CodeBrowser window runs its own backend, but the windows share the saved tool options,
 	// so they all ask for the same port. 8080-8089 by default, the range a client can scan.
-	private static final int DEFAULT_PORTS_TO_TRY = 10;
-	private static final int MAX_PORTS_TO_TRY = 1000;
+	private static final int DEFAULT_PORT_RANGE_SIZE = 10;
+	private static final int MAX_PORT_RANGE_SIZE = 1000;
 
 	private BackendHttpServer backend;
 	// Status bar: "MCP" with a green dot and the port while the backend listens, a red dot and
@@ -60,10 +60,11 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 		Options options = tool.getOptions(OPTION_CATEGORY_NAME);
 		options.registerOption(PORT_OPTION_NAME, DEFAULT_PORT, null,
 			"The loopback port the GhidraMCP backend tries first. Changes apply at once.");
-		options.registerOption(PORTS_OPTION_NAME, DEFAULT_PORTS_TO_TRY, null,
-			"How many ports to try, from Server Port upwards, when a port is taken (for example by " +
-				"another CodeBrowser window or another application). 1 = only Server Port. " +
-				"/health names the program each backend serves. Changes apply at once.");
+		options.registerOption(PORT_RANGE_OPTION_NAME, DEFAULT_PORT_RANGE_SIZE, null,
+			"How many ports, from Server Port upwards, the backend may use: it takes the first free " +
+				"one (another CodeBrowser window or another application may hold the others). " +
+				"1 = only Server Port. /health names the program each backend serves. Changes apply " +
+				"at once.");
 	}
 
 	@Override
@@ -131,8 +132,8 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 		}
 		Options options = tool.getOptions(OPTION_CATEGORY_NAME);
 		int port = options.getInt(PORT_OPTION_NAME, DEFAULT_PORT);
-		int tries = Math.max(1, Math.min(options.getInt(PORTS_OPTION_NAME, DEFAULT_PORTS_TO_TRY),
-			MAX_PORTS_TO_TRY));
+		int tries = Math.max(1, Math.min(options.getInt(PORT_RANGE_OPTION_NAME, DEFAULT_PORT_RANGE_SIZE),
+			MAX_PORT_RANGE_SIZE));
 		IOException failure = null;
 		for (int i = 0; i < tries && port + i <= 65535; i++) {
 			try {
@@ -155,14 +156,14 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 			" in use");
 		Msg.error(this, "Could not start the GhidraMCP backend on 127.0.0.1:" + port +
 			(tries > 1 ? "-" + Math.min(port + tries - 1, 65535) : "") +
-			". Is it in use (for example by another CodeBrowser window)? Raise \"" + PORTS_OPTION_NAME +
+			". Is it in use (for example by another CodeBrowser window)? Raise \"" + PORT_RANGE_OPTION_NAME +
 			"\" or pick another \"" + PORT_OPTION_NAME + "\" in Tool Options.", failure);
 	}
 
 	@Override
 	public void optionsChanged(ToolOptions options, String optionName, Object oldValue,
 			Object newValue) {
-		if (PORT_OPTION_NAME.equals(optionName) || PORTS_OPTION_NAME.equals(optionName)) {
+		if (PORT_OPTION_NAME.equals(optionName) || PORT_RANGE_OPTION_NAME.equals(optionName)) {
 			startBackend();
 		}
 	}
