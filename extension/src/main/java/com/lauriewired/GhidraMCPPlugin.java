@@ -1,11 +1,25 @@
 package com.lauriewired;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.net.BindException;
+
+import javax.swing.Icon;
+import javax.swing.JLabel;
 
 import com.lauriewired.ghidramcp.gui.GuiProgramProvider;
 import com.lauriewired.ghidramcp.http.BackendHttpServer;
 
+import docking.options.OptionsService;
+import generic.theme.GThemeDefaults.Colors.Messages;
+import generic.theme.GThemeDefaults.Colors.Palette;
 import ghidra.app.plugin.PluginCategoryNames;
 import ghidra.framework.options.Options;
 import ghidra.framework.options.OptionsChangeListener;
@@ -15,6 +29,7 @@ import ghidra.framework.plugintool.PluginInfo;
 import ghidra.framework.plugintool.PluginTool;
 import ghidra.framework.plugintool.util.PluginStatus;
 import ghidra.util.Msg;
+import ghidra.util.Swing;
 
 @PluginInfo(
 	status = PluginStatus.RELEASED,
@@ -36,6 +51,9 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 	private static final int MAX_PORTS_TO_TRY = 1000;
 
 	private BackendHttpServer backend;
+	// Status bar: "MCP" with a green dot and the port while the backend listens, a red dot and
+	// "off" when it could not start. Click it for the options.
+	private final JLabel statusLabel = new JLabel();
 
 	public GhidraMCPPlugin(PluginTool tool) {
 		super(tool);
@@ -52,8 +70,59 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 	protected void init() {
 		super.init();
 		tool.getOptions(OPTION_CATEGORY_NAME).addOptionsChangeListener(this);
+		statusLabel.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mouseClicked(MouseEvent e) {
+				OptionsService service = tool.getService(OptionsService.class);
+				if (service != null) {
+					service.showOptionsDialog(OPTION_CATEGORY_NAME, "");
+				}
+			}
+		});
+		// The status bar measures an item once, when it is added: size the label for its widest text.
+		statusLabel.setIcon(new DotIcon(Palette.GRAY));
+		statusLabel.setText("MCP 65535");
+		Dimension size = statusLabel.getPreferredSize();
+		statusLabel.setPreferredSize(size);
+		statusLabel.setMinimumSize(size);
+		statusLabel.setText("MCP");
+		tool.addStatusComponent(statusLabel, true, true);
 		backend = new BackendHttpServer(new GuiProgramProvider(tool));
 		startBackend();
+	}
+
+	private void showStatus(int port, String problem) {
+		Swing.runIfSwingOrRunLater(() -> {
+			boolean on = port > 0;
+			statusLabel.setIcon(new DotIcon(on ? Palette.GREEN : Messages.ERROR));
+			statusLabel.setText(on ? "MCP " + port : "MCP off");
+			statusLabel.setToolTipText(on
+					? "GhidraMCP backend listening on 127.0.0.1:" + port + ". Click for the options."
+					: "GhidraMCP backend not running" + (problem != null ? ": " + problem : "") +
+						". Click for the options.");
+		});
+	}
+
+	/** A small filled circle, the colour of the backend's state. */
+	private record DotIcon(Color color) implements Icon {
+		@Override
+		public void paintIcon(Component c, Graphics g, int x, int y) {
+			Graphics2D g2 = (Graphics2D) g.create();
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(color);
+			g2.fillOval(x + 1, y + 1, getIconWidth() - 2, getIconHeight() - 2);
+			g2.dispose();
+		}
+
+		@Override
+		public int getIconWidth() {
+			return 10;
+		}
+
+		@Override
+		public int getIconHeight() {
+			return 10;
+		}
 	}
 
 	private void startBackend() {
@@ -71,6 +140,7 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 				if (i > 0) {
 					Msg.info(this, "GhidraMCP: port " + port + " is in use; using " + (port + i) + ".");
 				}
+				showStatus(backend.getPort(), null);
 				return;
 			}
 			catch (BindException e) {
@@ -81,6 +151,8 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 				break;
 			}
 		}
+		showStatus(-1, (tries > 1 ? "ports " + port + "-" + Math.min(port + tries - 1, 65535) : "port " + port) +
+			" in use");
 		Msg.error(this, "Could not start the GhidraMCP backend on 127.0.0.1:" + port +
 			(tries > 1 ? "-" + Math.min(port + tries - 1, 65535) : "") +
 			". Is it in use (for example by another CodeBrowser window)? Raise \"" + PORTS_OPTION_NAME +
@@ -98,6 +170,7 @@ public class GhidraMCPPlugin extends Plugin implements OptionsChangeListener {
 	@Override
 	protected void dispose() {
 		tool.getOptions(OPTION_CATEGORY_NAME).removeOptionsChangeListener(this);
+		tool.removeStatusComponent(statusLabel);
 		if (backend != null) {
 			backend.stop();
 			backend = null;
