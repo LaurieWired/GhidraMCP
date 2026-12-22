@@ -36,7 +36,7 @@ First, download the latest [release](https://github.com/LaurieWired/GhidraMCP/re
 4. Select the `ghidra_12.1.4_PUBLIC_<date>_GhidraMCP.zip` from the downloaded release
 5. Restart Ghidra
 6. Make sure the GhidraMCPPlugin is enabled in `File` -> `Configure` -> `Developer`
-7. *Optional*: Configure the port in Ghidra with `Edit` -> `Tool Options` -> `GhidraMCP HTTP Server`
+7. *Optional*: Configure the port in Ghidra with `Edit` -> `Tool Options` -> `GhidraMCP HTTP Server`. Each CodeBrowser window runs its own backend: if `Server Port` is taken (by another window or another application), the next free port is used, up to `Ports To Try` ports (default 10, so 8080-8089). `/health` names the program a port serves. Changes apply at once; if 8080 clashes with other tools you use, start the range somewhere quieter (for example 18080).
 
 Video Installation Guide:
 
