@@ -50,6 +50,7 @@ public class GhidraAnalysisService {
 	public static final int MAX_DECOMPILE_CHARS = 200_000;
 	public static final int MAX_READ_LENGTH = 4096;
 	private static final int MAX_ENTRY_POINTS = 32;
+	private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
 
 	private static final Map<String, String> TYPE_ALIASES = Map.ofEntries(
 		Map.entry("dword", "uint"), Map.entry("word", "ushort"), Map.entry("qword", "ulonglong"),
@@ -402,8 +403,8 @@ public class GhidraAnalysisService {
 		}
 		Address start = parseAddress(program, address);
 		Memory memory = program.getMemory();
-		StringBuilder hex = new StringBuilder();
-		StringBuilder ascii = new StringBuilder();
+		StringBuilder hex = new StringBuilder(length * 3);
+		StringBuilder ascii = new StringBuilder(length);
 		List<MemoryGap> gaps = new ArrayList<>();
 		String gapReason = null;
 		Address gapStart = null;
@@ -445,7 +446,8 @@ public class GhidraAnalysisService {
 				hex.append(' ');
 			}
 			if (reason == null) {
-				hex.append(String.format("%02x", value & 0xff));
+				int v = value & 0xff;
+				hex.append(HEX_DIGITS[v >>> 4]).append(HEX_DIGITS[v & 0x0f]);
 				ascii.append(value >= 0x20 && value < 0x7f ? (char) value : '.');
 			}
 			else {
@@ -857,7 +859,8 @@ public class GhidraAnalysisService {
 			byte[] bytes = ins.getBytes();
 			StringBuilder sb = new StringBuilder(bytes.length * 2);
 			for (byte b : bytes) {
-				sb.append(String.format("%02x", b & 0xff));
+				int v = b & 0xff;
+				sb.append(HEX_DIGITS[v >>> 4]).append(HEX_DIGITS[v & 0x0f]);
 			}
 			return sb.toString();
 		}
